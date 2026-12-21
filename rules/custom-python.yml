@@ -1,0 +1,50 @@
+
+rules:
+  # Rule 1: Detect hardcoded credentials
+  - id: custom.python.hardcoded-credential
+    languages:
+      - python
+    severity: WARNING
+    message: Possible hardcoded credential detected. Use environment variables instead.
+
+    patterns:
+      - pattern-either:
+          # Direct variable assignment
+          - pattern: $KEY = $VALUE
+
+          # Credential comparisons
+          - pattern: $KEY == $VALUE
+          - pattern: $KEY != $VALUE
+
+          # Credentials stored in dictionaries
+          - pattern: |
+              {
+                "$KEY": $VALUE,
+                ...
+              }
+
+      # Match credential-related variable or dictionary keys
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i).*(password|passwd|secret|api[_-]?key|token).*
+
+      # Ignore common messages and policy descriptions
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: (?i)^["'](?!(please\s+enter|enter\s+(your\s+)?password|password\s+(prompt|message|must|required)|minimum\s+\d+\s+characters|.{0,30}password\s+policy)).+["']$
+
+    metadata:
+      cwe: CWE-798
+
+  # Rule 2: Detect subprocess with shell=True
+  - id: custom.python.subprocess-shell-true
+    languages:
+      - python
+    severity: ERROR
+    message: Subprocess executed with shell=True. Avoid shell execution with untrusted input.
+
+    patterns:
+      - pattern: subprocess.$FUNC(..., shell=True, ...)
+
+    metadata:
+      cwe: CWE-78
