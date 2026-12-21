@@ -1,4 +1,5 @@
 
+import ast
 import streamlit as st
 from urllib.parse import urlparse
 
@@ -43,6 +44,34 @@ st.markdown("""
 # ---------------------------------
 # HELPER FUNCTIONS
 # ---------------------------------
+
+
+
+def is_valid_python_code(code):
+    """Reject invalid Python syntax and plain text entered as code."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return False
+
+    if not tree.body:
+        return False
+
+    # A lone bare name/constant (for example, "hello") is valid syntax,
+    # but is usually accidental plain-text input.
+    meaningful_nodes = [
+        node for node in tree.body
+        if not (
+            isinstance(node, ast.Expr)
+            and isinstance(node.value, (ast.Name, ast.Constant))
+        )
+    ]
+
+    return bool(meaningful_nodes) or any(
+        isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
+        for node in tree.body
+    )
+
 
 def is_test_file(filename):
 
@@ -373,6 +402,12 @@ with tab1:
         if not code.strip():
 
             st.warning("Please paste some code first.")
+
+        elif not is_valid_python_code(code):
+
+            st.error(
+                "Invalid input. Please enter valid Python code, not normal text."
+            )
 
         else:
 
